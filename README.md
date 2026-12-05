@@ -1,25 +1,45 @@
-# arta-security-dashboard
+# Arta Security — Legacy Static Threat Dashboard
 
-Static real-time security monitoring dashboard for the Arta Blockchain ecosystem.
+A small, static HTML dashboard prototype maintained by **Arta Blockchain**.
 
-## About
+**Live product:** [ARTA SECURITY](https://security.artablockchain.in/)  
+**Threat-feed source:** [crypto-security-research](https://github.com/artablok/crypto-security-research)  
+**Product documentation:** [arta-docs](https://github.com/artablok/arta-docs)
 
-Single-page HTML dashboard displaying security status cards for ecosystem components
-(contracts, RPC endpoints, network health). Designed to be deployed as a static site
-alongside [arta-site1](https://github.com/artablok/arta-site1) or embedded in the main website.
+## Scope
 
-## Usage
+This repository contains a single-page static dashboard (`index.html`) that currently:
 
-Open `index.html` directly in a browser, or serve it with any static file host:
+- Loads the Solana token dataset from the public threat-feed repository.
+- Loads alert records from the public `alerts/alerts.json` feed.
+- Displays token names, symbols, addresses, network labels and basic risk labels.
+- Provides a client-side text filter.
+
+This is a legacy prototype, not the production ARTA SECURITY V6.1 client workspace, not a complete security-scanning backend and not a real-time guarantee.
+
+## Run locally
+
+Serve the repository with any static file server:
 
 ```bash
 python3 -m http.server 8080
 ```
 
-## Related
+Open <http://127.0.0.1:8080/>.
 
-- [crypto-security-research](https://github.com/artablok/crypto-security-research) — the security
-  research and threat-intelligence backend this dashboard is designed to surface data from.
+## Important limitations
+
+- The page currently fetches the Solana dataset only; the display should not be interpreted as complete multi-chain coverage.
+- The “System Status” labels in the current prototype are static presentation text, not live health checks.
+- The alert refresh loop polls the public JSON feed; it is not a push notification or incident-response system.
+- Risk labels in this prototype use simple client-side rules and are not the ARTA-RISK engine assessment.
+- Public feed availability, freshness and completeness depend on the upstream repository and hosting provider.
+
+See [LIMITATIONS.md](./LIMITATIONS.md) before relying on this prototype.
+
+## Security
+
+Treat all public feed content as untrusted input. Do not add private credentials, customer information, private reports or server configuration to this static repository. The production client workspace and operator services are maintained separately.
 
 ## License
 
