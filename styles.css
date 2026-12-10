@@ -1,0 +1,13 @@
+:root { color-scheme: dark; }
+body { background:#0b0f19; color:#fff; font-family:Arial,sans-serif; margin:0; padding:0; }
+.header { padding:20px; background:#111827; border-bottom:1px solid #222; }
+.container { padding:20px; }
+.card { background:#111827; padding:15px; margin-bottom:10px; border-radius:10px; border:1px solid #222; overflow-wrap:anywhere; }
+.status { color:#00ff99; }
+.warning { color:#ff4d4d; }
+.risk-high { color:#ff4d4d; font-weight:bold; }
+.risk-low { color:#00ff99; font-weight:bold; }
+input { box-sizing:border-box; padding:10px; width:min(100%, 300px); margin-bottom:10px; border-radius:5px; border:1px solid #374151; background:#111827; color:#fff; }
+#stats { margin-bottom:20px; font-weight:bold; }
+.new { border:1px solid #ff4d4d; }
+.alert { border:1px solid red; padding:10px; margin-bottom:10px; border-radius:10px; background:#1a1f2e; overflow-wrap:anywhere; }
