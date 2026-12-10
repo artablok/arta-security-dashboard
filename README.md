@@ -44,3 +44,20 @@ Treat all public feed content as untrusted input. Do not add private credentials
 ## License
 
 MIT
+
+
+## Security hardening
+
+The dashboard treats the public JSON feeds as untrusted input. Dynamic feed values are rendered with DOM node creation and `textContent`; the page does not interpolate feed values into HTML strings. Feed schemas are validated and network/JSON failures produce a safe unavailable message.
+
+The page uses external JavaScript and CSS with a restrictive Content Security Policy. The repository also includes a `_headers` file for static hosts that support this convention (including Cloudflare Pages and Netlify). If the site is deployed on another host, configure the equivalent response headers there; the HTML meta policy cannot enforce every header directive, notably `frame-ancestors`.
+
+Security regression tests:
+
+```bash
+node --test tests/*.test.cjs
+```
+
+The GitHub Actions workflow runs the tests and checks for unsafe HTML sinks on every pull request and push to `main`.
+
+This repository hardening applies to this legacy static dashboard only. It does not establish the security posture of the separately hosted production ARTA SECURITY V6.1 workspace.
