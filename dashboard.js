@@ -19,6 +19,11 @@
     return value;
   }
 
+  function optionalText(value, field, fallback) {
+    if (value === undefined || value === null) return fallback;
+    return requiredText(value, field);
+  }
+
   function validateThreatFeed(value) {
     if (!Array.isArray(value) || value.length > 10000) {
       throw new TypeError("Invalid threat feed");
@@ -31,13 +36,16 @@
         network: requiredText(network.network, "network"),
         scam_tokens: network.scam_tokens.map((token) => {
           if (!isRecord(token)) throw new TypeError("Invalid token record");
+          // Curated records vary across eras: some carry only
+          // address/symbol/status. Optional fields fall back to
+          // "unknown" instead of rejecting the whole feed.
           return {
-            name: requiredText(token.name, "name"),
-            symbol: requiredText(token.symbol, "symbol"),
-            type: requiredText(token.type, "type"),
-            address: requiredText(token.address, "address"),
-            status: requiredText(token.status, "status"),
-            first_detected: requiredText(token.first_detected, "first_detected")
+            name: optionalText(token.name, "name", "unknown"),
+            symbol: optionalText(token.symbol, "symbol", "unknown"),
+            type: optionalText(token.type, "type", "unknown"),
+            address: requiredText(token.address || token.id, "address"),
+            status: optionalText(token.status, "status", "unknown"),
+            first_detected: optionalText(token.first_detected, "first_detected", "unknown")
           };
         })
       };

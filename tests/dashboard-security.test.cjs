@@ -77,3 +77,39 @@ test("application contains no unsafe HTML sinks or inline executable code", () =
   assert.doesNotMatch(html, /<script[^>]*>\s*[^<]/i);
   assert.match(html, /Content-Security-Policy/);
 });
+
+test("accepts and renders an empty threat feed", () => {
+  const networks = dashboard.validateThreatFeed([{ network: "Solana", scam_tokens: [] }]);
+  const data = new FakeNode("div");
+  const fresh = new FakeNode("div");
+  const stats = new FakeNode("p");
+  dashboard.renderThreats(document, data, fresh, stats, networks, "", new Date("2026-12-25T12:00:00Z"));
+  assert.equal(data.children.length, 0);
+});
+
+test("accepts minimal curated records without optional fields", () => {
+  // matches the post-B-05 curated feed: some records carry only
+  // address/symbol/status (+ review_status). The dashboard must not
+  // reject the whole feed for missing optional fields.
+  const networks = dashboard.validateThreatFeed([{
+    network: "Solana",
+    scam_tokens: [{
+      address: "GLTjENvmRTWspotyXFFDDjkiESFTgQQCaNxH7D3gGnyb",
+      symbol: "USDT",
+      status: "scam",
+      review_status: "unverified"
+    }]
+  }]);
+  const token = networks[0].scam_tokens[0];
+  assert.equal(token.name, "unknown");
+  assert.equal(token.type, "unknown");
+  assert.equal(token.first_detected, "unknown");
+  assert.equal(token.address, "GLTjENvmRTWspotyXFFDDjkiESFTgQQCaNxH7D3gGnyb");
+});
+
+test("rejects records without any on-chain identifier", () => {
+  assert.throws(
+    () => dashboard.validateThreatFeed([{ network: "Solana", scam_tokens: [{ symbol: "X", status: "scam" }] }]),
+    /Invalid feed field: address/
+  );
+});
