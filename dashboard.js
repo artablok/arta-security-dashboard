@@ -20,6 +20,8 @@
   const FEED_DATE = /^\d{4}(-\d{2}-\d{2})?$/;
   const RISK_LEVELS = new Set(["CRITICAL", "HIGH", "MEDIUM", "LOW"]);
   const MISSING = "Not provided";
+  const STALE_LOAD_MINUTES = 15;
+  const STALE_DATA_DAYS = 30;
 
   // Returns the feed value unchanged, or null. A missing value is never replaced by a guess.
   function text(value) {
@@ -37,7 +39,8 @@
     return RISK_LEVELS.has(level) ? level : null;
   }
 
-  // "Confirmed" needs an explicit review status and an evidence link in the feed itself.
+  // The confirmation comes from the data source: an explicit review status and an evidence link.
+  // This page does not verify either of them.
   function hasConfirmation(record) {
     const evidence = text(record.evidence_url);
     return record.review_status === "confirmed" && evidence !== null && /^https:\/\/[^\s/]+/i.test(evidence);
@@ -135,7 +138,7 @@
   function recordCard(document, item, kind, title, fields) {
     const card = element(document, "article", "card " + kind);
     card.append(element(document, "strong", "", title));
-    const badge = { confirmed: "CONFIRMED", unverified: "UNVERIFIED REPORT", incomplete: "INCOMPLETE RECORD" }[kind];
+    const badge = { confirmed: "CONFIRMED BY DATA SOURCE", unverified: "UNVERIFIED REPORT", incomplete: "INCOMPLETE RECORD" }[kind];
     card.append(element(document, "div", "badge", badge));
     for (const [label, value] of fields) card.append(row(document, label, value));
     if (item.evidence_url) card.append(row(document, "Evidence", item.evidence_url));
@@ -167,7 +170,7 @@
   }
 
   function summary(result) {
-    return "Confirmed: " + result.confirmed.length + " | Unverified: " + result.unverified.length +
+    return "Confirmed by data source: " + result.confirmed.length + " | Unverified: " + result.unverified.length +
       " | Incomplete: " + result.incomplete.length + " | Test records hidden: " + result.synthetic +
       " | Unreadable: " + result.malformed;
   }
@@ -178,11 +181,11 @@
     const matches = (item) => [item.name, item.symbol].some((value) => (value || "").toLocaleLowerCase().includes(query));
     const cards = (kind) => result[kind].filter(matches).map((item) => threatCard(document, item, kind));
     const none = (message) => query ? "No matching records." : message;
-    fill(document, roots.confirmed, cards("confirmed"), none("The feed contains no confirmed threats with evidence. This does not mean that any asset is safe."));
+    fill(document, roots.confirmed, cards("confirmed"), none("The data source has not confirmed any threat with evidence. This does not mean that any asset is safe."));
     fill(document, roots.unverified, cards("unverified"), none("No unverified reports."));
     fill(document, roots.incomplete, cards("incomplete"), none("No incomplete records."));
     fill(document, roots.fresh, result.confirmed.filter((item) => item.first_detected === today)
-      .map((item) => threatCard(document, item, "confirmed")), "No confirmed threats dated today.");
+      .map((item) => threatCard(document, item, "confirmed")), "No source-confirmed threats dated today.");
     roots.stats.textContent = summary(result);
   }
 
@@ -193,11 +196,48 @@
     statsRoot.textContent = summary(result);
   }
 
+  // Newest exact calendar date among the displayed records, or null. Year-only and future dates do not count.
+  function newestDate(result, now) {
+    const today = (now || new Date()).toISOString().slice(0, 10);
+    const dates = [...result.confirmed, ...result.unverified, ...result.incomplete].map((item) => {
+      const match = /^(\d{4}-\d{2}-\d{2})(?:$|[T ])/.exec(item.first_detected || item.date || "");
+      const time = match ? Date.parse(match[1] + "T00:00:00Z") : NaN;
+      return !Number.isNaN(time) && new Date(time).toISOString().slice(0, 10) === match[1] ? match[1] : null;
+    }).filter((date) => date !== null && date <= today);
+    return dates.length ? dates.sort().pop() : null;
+  }
+
+  function freshnessWarnings(load, now) {
+    if (!load.lastSuccess) return load.failed ? ["The data could not be loaded."] : [];
+    const warnings = [];
+    if (load.failed) warnings.push("The latest update failed. The records shown may be outdated.");
+    if (now - load.lastSuccess > STALE_LOAD_MINUTES * 60000) {
+      warnings.push("This page has not updated the data for more than " + STALE_LOAD_MINUTES + " minutes.");
+    }
+    if (load.newest === null) {
+      warnings.push("The feed gives no exact record date, so the age of the data is unknown.");
+    } else {
+      const days = Math.floor((now - Date.parse(load.newest + "T00:00:00Z")) / 86400000);
+      if (days > STALE_DATA_DAYS) warnings.push("The data may be outdated: the newest dated record is " + days + " days old.");
+    }
+    return warnings;
+  }
+
+  function renderFreshness(document, root, load, now) {
+    const loaded = load.lastSuccess ? load.lastSuccess.toISOString().slice(0, 19).replace("T", " ") + " UTC" : "none yet";
+    const nodes = [
+      element(document, "p", "", "Last successful update of this page: " + loaded),
+      element(document, "p", "", "Newest record date in the feed: " + (load.newest || MISSING))
+    ];
+    for (const warning of freshnessWarnings(load, now)) nodes.push(element(document, "p", "warning", "⚠ " + warning));
+    root.replaceChildren(...nodes);
+  }
+
   async function fetchJson(url, fetchImpl, timeoutMs) {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), timeoutMs || 10000);
     try {
-      const response = await fetchImpl(url, { signal: controller.signal, credentials: "omit", redirect: "error" });
+      const response = await fetchImpl(url, { signal: controller.signal, credentials: "omit", redirect: "error", cache: "no-cache" });
       if (!response.ok) throw new Error("Feed request failed: HTTP " + response.status);
       return await response.json();
     } finally {
@@ -216,6 +256,10 @@
       confirmed: get("data"), unverified: get("unverified"), incomplete: get("incomplete"),
       fresh: get("new-threats"), stats: get("stats")
     };
+    const loads = {
+      alerts: { root: get("alert-freshness"), lastSuccess: null, failed: false, newest: null },
+      threats: { root: get("freshness"), lastSuccess: null, failed: false, newest: null }
+    };
     let threats = null;
     let lastAlerts = "";
 
@@ -223,44 +267,40 @@
       root.replaceChildren(element(document, "p", "warning", message));
     };
 
+    const showFreshness = () => {
+      for (const load of Object.values(loads)) renderFreshness(document, load.root, load, new Date());
+    };
+
+    // After a failure the last loaded records stay visible, together with a warning.
+    async function refresh(load, url, classifyFeed, show, showFailure) {
+      try {
+        const result = classifyFeed(await fetchJson(url, fetchImpl));
+        show(result);
+        load.lastSuccess = new Date();
+        load.newest = newestDate(result);
+        load.failed = false;
+      } catch (_) {
+        load.failed = true;
+        if (!load.lastSuccess) showFailure();
+      }
+      showFreshness();
+    }
+
     // Re-render the whole list so that alerts removed from the feed also leave the page.
-    async function updateAlerts() {
-      const result = classifyAlertFeed(await fetchJson(ALERTS_URL, fetchImpl));
+    const refreshAlerts = () => refresh(loads.alerts, ALERTS_URL, classifyAlertFeed, (result) => {
       const key = JSON.stringify(result);
       if (key === lastAlerts) return;
       renderAlerts(document, alertsRoot, alertStats, result);
       lastAlerts = key;
-    }
+    }, () => showError(alertsRoot, "Security alerts are temporarily unavailable."));
 
-    async function refreshAlerts() {
-      try {
-        await updateAlerts();
-      } catch (_) {
-        lastAlerts = "";
-        showError(alertsRoot, "Security alerts are temporarily unavailable.");
-        alertStats.textContent = "";
-      }
-    }
-
-    async function pollLatestAlert() {
-      try {
-        await updateAlerts();
-      } catch (_) {
-        // Keep the last successfully rendered alerts during temporary outages.
-      }
-    }
-
-    async function loadThreats() {
-      try {
-        threats = classifyThreatFeed(await fetchJson(DATA_URL, fetchImpl));
-        renderThreats(document, roots, threats, search.value, new Date());
-      } catch (_) {
-        threats = null;
-        showError(roots.confirmed, "Threat data is temporarily unavailable or invalid.");
-        for (const root of [roots.unverified, roots.incomplete, roots.fresh]) showError(root, "Records could not be loaded.");
-        roots.stats.textContent = "";
-      }
-    }
+    const loadThreats = () => refresh(loads.threats, DATA_URL, classifyThreatFeed, (result) => {
+      renderThreats(document, roots, result, search.value, new Date());
+      threats = result;
+    }, () => {
+      showError(roots.confirmed, "Threat data is temporarily unavailable or invalid.");
+      for (const root of [roots.unverified, roots.incomplete, roots.fresh]) showError(root, "Records could not be loaded.");
+    });
 
     search.addEventListener("input", () => {
       if (threats) renderThreats(document, roots, threats, search.value, new Date());
@@ -268,9 +308,9 @@
 
     refreshAlerts();
     loadThreats();
-    const interval = setInterval(pollLatestAlert, 15000);
-    return { refreshAlerts, pollLatestAlert, loadThreats, stop: () => clearInterval(interval) };
+    const timers = [setInterval(refreshAlerts, 15000), setInterval(loadThreats, 300000)];
+    return { refreshAlerts, loadThreats, stop: () => timers.forEach(clearInterval) };
   }
 
-  return { classifyThreatFeed, classifyAlertFeed, renderThreats, renderAlerts, fetchJson, start };
+  return { classifyThreatFeed, classifyAlertFeed, renderThreats, renderAlerts, newestDate, freshnessWarnings, renderFreshness, fetchJson, start };
 });

@@ -12,7 +12,7 @@ This repository contains a single-page static dashboard (`index.html`) that curr
 
 - Loads the Solana token dataset from the public threat-feed repository.
 - Loads alert records from the public `alerts/alerts.json` feed.
-- Shows confirmed threats, unverified reports and incomplete records in separate groups.
+- Shows threats confirmed by the data source, unverified reports and incomplete records in separate groups.
 - Hides known test records and shows how many were hidden.
 - Provides a client-side text filter.
 
@@ -39,7 +39,7 @@ Open <http://127.0.0.1:8080/>.
 
 | Group | Condition |
 |---|---|
-| Confirmed | All required fields are valid, `review_status` is `confirmed` and `evidence_url` is an HTTPS link |
+| Confirmed by data source | All required fields are valid, `review_status` is `confirmed` and `evidence_url` is an HTTPS link |
 | Unverified | All required fields are valid, but the confirmation is missing |
 | Incomplete | A required field is missing or invalid, or the network conflicts |
 | Hidden test record | A known placeholder value, `synthetic: true` or `is_test: true` |
@@ -49,7 +49,16 @@ Required threat fields: `name`, `symbol`, `type`, `address`, `status`, `first_de
 
 Missing values are shown as “Not provided” and are never guessed. A bad record affects only itself; the whole feed is rejected only when its top level is invalid.
 
-The current feed has no record with `review_status: "confirmed"` and an `evidence_url`, so it has no confirmed threats. Both the `confirmed` value and the `evidence_url` field are proposals for the feed contract. The page checks that the fields are present; it does not check the evidence itself.
+The current feed has no record with `review_status: "confirmed"` and an `evidence_url`, so it has no confirmed threats. Both the `confirmed` value and the `evidence_url` field are proposals for the feed contract. The confirmation comes from the data source. The page checks that the fields are present; it does not verify the threat or the evidence independently.
+
+## Data freshness
+
+For each feed the page shows two times:
+
+- **Last successful update of this page:** when the browser last loaded and read the feed. Alerts are requested every 15 seconds, the Solana feed every 5 minutes.
+- **Newest record date in the feed:** the latest exact date among the displayed records. Test records, year-only dates and future dates do not count.
+
+A warning appears when the latest update failed, the last successful update is more than 15 minutes old, the newest record is more than 30 days old, or the feed gives no exact date. After a failed update, the last loaded records stay visible. A recent page update does not mean that the data itself is recent.
 
 See [LIMITATIONS.md](./LIMITATIONS.md) before relying on this prototype.
 

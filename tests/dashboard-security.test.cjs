@@ -71,7 +71,7 @@ test("rejects a feed only when its top level is invalid", () => {
 test("accepts empty feeds without claiming safety", () => {
   assert.deepEqual(counts(dashboard.classifyThreatFeed([])), [0, 0, 0, 0, 0]);
   const roots = renderedThreats(feed());
-  assert.match(textOf(roots.confirmed), /no confirmed threats.*does not mean that any asset is safe/);
+  assert.match(textOf(roots.confirmed), /has not confirmed any threat.*does not mean that any asset is safe/);
   assert.match(textOf(renderedAlerts([]).root), /No current alerts.*does not mean that any asset is safe/);
 });
 
@@ -92,7 +92,7 @@ test("a mixed feed is split into separate groups", () => {
   assert.doesNotMatch(textOf(roots.confirmed), /Reported|Partial|Example/);
   assert.match(textOf(roots.unverified), /Reported[^]*UNVERIFIED REPORT/);
   assert.match(textOf(roots.incomplete), /Partial[^]*INCOMPLETE RECORD/);
-  assert.equal(roots.stats.textContent, "Confirmed: 1 | Unverified: 1 | Incomplete: 1 | Test records hidden: 1 | Unreadable: 0");
+  assert.equal(roots.stats.textContent, "Confirmed by data source: 1 | Unverified: 1 | Incomplete: 1 | Test records hidden: 1 | Unreadable: 0");
 });
 
 test("confirmation needs both a review status and an https evidence link", () => {
@@ -148,7 +148,7 @@ test("synthetic records are never displayed, even if marked confirmed", () => {
     { address: "AUTO_TEST_TOKEN" }, { id: "FAKE_ADDRESS" }, { synthetic: true }, { is_test: true }
   ].map((extra) => token({ name: "Hidden sample", ...confirmation, ...extra }));
   const roots = renderedThreats(feed(...samples));
-  assert.match(roots.stats.textContent, /Confirmed: 0 .*Test records hidden: 7/);
+  assert.match(roots.stats.textContent, /Confirmed by data source: 0 .*Test records hidden: 7/);
   for (const root of [roots.confirmed, roots.unverified, roots.incomplete, roots.fresh]) {
     assert.doesNotMatch(textOf(root), /Hidden sample|Example/);
   }
@@ -173,7 +173,7 @@ test("search tolerates records without a name", () => {
 
 test("alerts keep verification status and missing data visible", () => {
   assert.match(textOf(renderedAlerts([alert()]).root), /UNVERIFIED REPORT/);
-  assert.match(textOf(renderedAlerts([alert(confirmation)]).root), /CONFIRMED/);
+  assert.match(textOf(renderedAlerts([alert(confirmation)]).root), /CONFIRMED BY DATA SOURCE/);
   assert.match(textOf(renderedAlerts([{ title: "alert" }]).root), /INCOMPLETE RECORD[^]*Risk level: \nNot provided/);
 });
 
@@ -211,10 +211,12 @@ test("alerts removed from the feed leave the page, outages keep the last list", 
   await app.refreshAlerts();
   assert.match(textOf(nodes.alerts), /First/);
   responses.alerts = new Error("offline");
-  await app.pollLatestAlert();
+  await app.refreshAlerts();
   assert.match(textOf(nodes.alerts), /First/);
+  assert.match(textOf(nodes["alert-freshness"]), /this page: \d{4}-.* UTC[^]*latest update failed/);
   responses.alerts = [];
-  await app.pollLatestAlert();
+  await app.refreshAlerts();
+  assert.doesNotMatch(textOf(nodes["alert-freshness"]), /failed/);
   assert.match(textOf(nodes.alerts), /No current alerts/);
 });
 
@@ -224,6 +226,47 @@ test("a failed feed shows an error, and searching does not hide it", async () =>
   listeners.input();
   assert.match(textOf(nodes.data), /temporarily unavailable or invalid/);
   assert.equal(nodes.stats.textContent, "");
+  assert.match(textOf(nodes.freshness), /update of this page: none yet[^]*could not be loaded/);
+});
+
+test("a later threat feed failure keeps the records and warns", async () => {
+  const responses = { alerts: [], threats: feed(token({ name: "Kept" })) };
+  const { app, nodes } = page(responses);
+  await app.loadThreats();
+  for (const failure of [new Error("offline"), { broken: true }]) {
+    responses.threats = failure;
+    await app.loadThreats();
+    assert.match(textOf(nodes.unverified), /Kept/);
+    assert.match(textOf(nodes.freshness), /latest update failed/);
+  }
+});
+
+test("newest date ignores test, imprecise, impossible and future dates", () => {
+  const newest = (...dates) => dashboard.newestDate(dashboard.classifyThreatFeed(feed(...dates.map((d) => token({ first_detected: d })))), NOW);
+  assert.equal(newest("2026-03-21", "2026-03-31", "2026", "2026-02-30", "2026-13-01", "2027-01-01"), "2026-03-31");
+  assert.equal(newest("2026"), null);
+  assert.equal(newest(), null);
+  assert.equal(dashboard.newestDate(dashboard.classifyThreatFeed(feed(token({ address: "ExampleAddress123" }))), NOW), null);
+  assert.equal(dashboard.newestDate(dashboard.classifyAlertFeed([alert({ date: "2026-12-09T10:00:00Z" })]), NOW), "2026-12-09");
+});
+
+test("outdated data is reported at the documented limits", () => {
+  const ago = (minutes) => new Date(NOW - minutes * 60000);
+  const warn = (extra) => dashboard.freshnessWarnings({ lastSuccess: NOW, failed: false, newest: "2026-12-10", ...extra }, NOW).join(" ");
+  assert.equal(warn({}), "");
+  assert.equal(warn({ lastSuccess: ago(15) }), "");
+  assert.match(warn({ lastSuccess: ago(16) }), /more than 15 minutes/);
+  assert.equal(warn({ newest: "2026-11-10" }), "");
+  assert.match(warn({ newest: "2026-11-09" }), /31 days old/);
+  assert.match(warn({ newest: null }), /age of the data is unknown/);
+});
+
+test("the page says that confirmation comes from the data source", () => {
+  const html = fs.readFileSync(path.join(__dirname, "..", "index.html"), "utf8");
+  assert.match(html, /This page does not verify it independently/);
+  assert.doesNotMatch(html, /Confirmed threats/);
+  const roots = renderedThreats(feed(token(confirmation)));
+  assert.match(textOf(roots.confirmed), /CONFIRMED BY DATA SOURCE/);
 });
 
 test("application contains no unsafe HTML sinks or inline executable code", () => {

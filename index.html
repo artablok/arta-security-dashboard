@@ -16,21 +16,23 @@
     <p>Public threat feed viewer</p>
   </header>
   <main class="container">
-    <p class="notice">Legacy prototype. Feed records are screening signals, not findings. An unverified or incomplete record is not a confirmed threat, and a missing record does not mean that an asset is safe.</p>
+    <p class="notice">Legacy prototype. Feed records are screening signals, not findings. “Confirmed by data source” means that the source marked the record as confirmed and gave an evidence link. This page does not verify it independently. An unverified or incomplete record is not a confirmed threat, and a missing record does not mean that an asset is safe.</p>
 
     <h2>Alerts</h2>
+    <div id="alert-freshness" class="freshness"></div>
     <p id="alert-stats" class="stats" aria-live="polite"></p>
     <div id="alerts" aria-live="polite">Loading alerts...</div>
 
     <h2>Solana feed</h2>
+    <div id="freshness" class="freshness"></div>
     <label for="search">Search tokens</label><br>
     <input id="search" type="search" placeholder="Name or symbol" autocomplete="off">
     <p id="stats" class="stats" aria-live="polite"></p>
 
-    <h3>Confirmed threats dated today (UTC)</h3>
+    <h3>Confirmed by data source, dated today (UTC)</h3>
     <div id="new-threats" aria-live="polite">Loading...</div>
 
-    <h3>Confirmed threats</h3>
+    <h3>Confirmed by data source</h3>
     <div id="data" aria-live="polite">Loading...</div>
 
     <h3>Unverified reports</h3>
