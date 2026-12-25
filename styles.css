@@ -3,11 +3,15 @@ body { background:#0b0f19; color:#fff; font-family:Arial,sans-serif; margin:0; p
 .header { padding:20px; background:#111827; border-bottom:1px solid #222; }
 .container { padding:20px; }
 .card { background:#111827; padding:15px; margin-bottom:10px; border-radius:10px; border:1px solid #222; overflow-wrap:anywhere; }
-.status { color:#00ff99; }
 .warning { color:#ff4d4d; }
-.risk-high { color:#ff4d4d; font-weight:bold; }
-.risk-low { color:#00ff99; font-weight:bold; }
+.notice { padding:12px; border:1px solid #6b7280; border-radius:8px; max-width:70ch; }
+.badge { font-size:0.8em; font-weight:bold; margin:6px 0; }
+.empty { color:#9ca3af; }
 input { box-sizing:border-box; padding:10px; width:min(100%, 300px); margin-bottom:10px; border-radius:5px; border:1px solid #374151; background:#111827; color:#fff; }
-#stats { margin-bottom:20px; font-weight:bold; }
-.new { border:1px solid #ff4d4d; }
-.alert { border:1px solid red; padding:10px; margin-bottom:10px; border-radius:10px; background:#1a1f2e; overflow-wrap:anywhere; }
+.stats { margin-bottom:20px; font-weight:bold; }
+.confirmed { border-color:#ff4d4d; }
+.confirmed .badge { color:#ff4d4d; }
+.unverified { border-color:#f59e0b; }
+.unverified .badge { color:#f59e0b; }
+.incomplete { border-style:dashed; border-color:#6b7280; }
+.incomplete .badge { color:#9ca3af; }

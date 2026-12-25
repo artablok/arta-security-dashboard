@@ -13,25 +13,31 @@
 <body>
   <header class="header">
     <h1>🛡️ Arta Blockchain Security</h1>
-    <p>Real-time scam token intelligence</p>
+    <p>Public threat feed viewer</p>
   </header>
   <main class="container">
-    <h2>🚨 Security Alerts</h2>
+    <p class="notice">Legacy prototype. Feed records are screening signals, not findings. An unverified or incomplete record is not a confirmed threat, and a missing record does not mean that an asset is safe.</p>
+
+    <h2>Alerts</h2>
+    <p id="alert-stats" class="stats" aria-live="polite"></p>
     <div id="alerts" aria-live="polite">Loading alerts...</div>
 
-    <h2>🚨 Live Scam Tokens</h2>
+    <h2>Solana feed</h2>
     <label for="search">Search tokens</label><br>
-    <input id="search" type="search" placeholder="Search token..." autocomplete="off">
-    <p id="stats" aria-live="polite"></p>
+    <input id="search" type="search" placeholder="Name or symbol" autocomplete="off">
+    <p id="stats" class="stats" aria-live="polite"></p>
 
-    <h3>🆕 New Threats (Last 24h)</h3>
+    <h3>Confirmed threats dated today (UTC)</h3>
     <div id="new-threats" aria-live="polite">Loading...</div>
+
+    <h3>Confirmed threats</h3>
     <div id="data" aria-live="polite">Loading...</div>
 
-    <h2>📊 System Status</h2>
-    <p class="status">🟢 Monitoring Active</p>
-    <p class="status">🟢 Database Online</p>
-    <p class="warning">⚠️ Threats Detected</p>
+    <h3>Unverified reports</h3>
+    <div id="unverified" aria-live="polite">Loading...</div>
+
+    <h3>Incomplete records</h3>
+    <div id="incomplete" aria-live="polite">Loading...</div>
   </main>
 </body>
 </html>
