@@ -39,7 +39,7 @@ Open <http://127.0.0.1:8080/>.
 
 | Group | Condition |
 |---|---|
-| Confirmed | All required fields are valid, `verification_status` is `confirmed` and `evidence_url` is an HTTPS link |
+| Confirmed | All required fields are valid, `review_status` is `confirmed` and `evidence_url` is an HTTPS link |
 | Unverified | All required fields are valid, but the confirmation is missing |
 | Incomplete | A required field is missing or invalid, or the network conflicts |
 | Hidden test record | A known placeholder value, `synthetic: true` or `is_test: true` |
@@ -49,7 +49,7 @@ Required threat fields: `name`, `symbol`, `type`, `address`, `status`, `first_de
 
 Missing values are shown as “Not provided” and are never guessed. A bad record affects only itself; the whole feed is rejected only when its top level is invalid.
 
-`verification_status` and `evidence_url` are proposed fields. The current feed does not contain them, so it has no confirmed threats. The page checks that the fields are present; it does not check the evidence itself.
+The current feed has no record with `review_status: "confirmed"` and an `evidence_url`, so it has no confirmed threats. Both the `confirmed` value and the `evidence_url` field are proposals for the feed contract. The page checks that the fields are present; it does not check the evidence itself.
 
 See [LIMITATIONS.md](./LIMITATIONS.md) before relying on this prototype.
 

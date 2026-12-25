@@ -44,7 +44,7 @@ const alert = (extra) => ({
   title: "Report", description: "detail", risk_level: "HIGH", chain: "solana",
   address: ADDRESS_A, date: "2026-12-10", ...extra
 });
-const confirmation = { verification_status: "confirmed", evidence_url: "https://example.org/evidence" };
+const confirmation = { review_status: "confirmed", evidence_url: "https://example.org/evidence" };
 const counts = (r) => [r.confirmed.length, r.unverified.length, r.incomplete.length, r.synthetic, r.malformed];
 const all = (node) => [node, ...(node.children || []).flatMap(all)];
 const textOf = (node) => all(node).map((n) => n.textContent).join("\n");
@@ -97,9 +97,9 @@ test("a mixed feed is split into separate groups", () => {
 
 test("confirmation needs both a review status and an https evidence link", () => {
   for (const extra of [
-    { verification_status: "confirmed" }, { evidence_url: confirmation.evidence_url }, { status: "confirmed" },
+    { review_status: "confirmed" }, { evidence_url: confirmation.evidence_url }, { status: "confirmed" },
     { ...confirmation, evidence_url: "javascript:alert(1)" }, { ...confirmation, evidence_url: "http://example.org/x" },
-    { ...confirmation, verification_status: "Active" }
+    { ...confirmation, review_status: "Active" }, { ...confirmation, review_status: "unverified" }
   ]) assert.deepEqual(counts(dashboard.classifyThreatFeed(feed(token(extra)))), [0, 1, 0, 0, 0]);
   assert.deepEqual(counts(dashboard.classifyThreatFeed(feed(token({ ...confirmation, address: undefined })))), [0, 0, 1, 0, 0]);
   assert.deepEqual(counts(dashboard.classifyThreatFeed([{ network: "Unknown", scam_tokens: [token(confirmation)] }])), [0, 1, 0, 0, 0]);

@@ -40,7 +40,7 @@
   // "Confirmed" needs an explicit review status and an evidence link in the feed itself.
   function hasConfirmation(record) {
     const evidence = text(record.evidence_url);
-    return record.verification_status === "confirmed" && evidence !== null && /^https:\/\/[^\s/]+/i.test(evidence);
+    return record.review_status === "confirmed" && evidence !== null && /^https:\/\/[^\s/]+/i.test(evidence);
   }
 
   function groups() {
